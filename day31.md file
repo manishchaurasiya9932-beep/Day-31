@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control Tower — Global Operations</title>
+<style>
+/* ===================== TOKENS ===================== */
+:root{
+  --bg-0:#05080d;
+  --bg-1:#0a0f18;
+  --bg-2:#0f1622;
+  --panel:#111a28;
+  --panel-line:#1e2c3f;
+  --ink-hi:#e8eef7;
+  --ink-mid:#8fa2ba;
+  --ink-low:#54637a;
+  --amber:#ffb547;
+  --amber-dim:#7a5a24;
+  --cyan:#4fd6e8;
+  --cyan-dim:#1f5a63;
+  --red:#ff5c5c;
+  --red-dim:#5a2323;
+  --green:#57e0a0;
+  --green-dim:#1f5a41;
+  --orange:#ffa042;
+  --font-display:'Bebas Neue','Oswald',sans-serif;
+  --font-body:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --font-mono:'JetBrains Mono','Courier New',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{
+  background:var(--bg-0);
+  background-image:
+    radial-gradient(ellipse at 20% -10%, rgba(79,214,232,0.06), transparent 50%),
+    radial-gradient(ellipse at 80% 110%, rgba(255,181,71,0.05), transparent 50%);
+  color:var(--ink-hi);
+  font-family:var(--font-body);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+@font-face{
+  font-family:'Bebas Neue';
+  src:local('Bebas Neue');
+}
+.mono{font-family:var(--font-mono);}
+::selection{background:var(--cyan-dim);color:var(--ink-hi);}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-track{background:var(--bg-1);}
+::-webkit-scrollbar-thumb{background:var(--panel-line);border-radius:4px;}
+
+/* subtle hex-grid backdrop, suggests global shipping lanes */
+.grid-backdrop{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(79,214,232,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(79,214,232,0.035) 1px, transparent 1px);
+  background-size:42px 42px;
+  mask-image:radial-gradient(ellipse at 50% 30%, black 0%, transparent 75%);
+}
+
+/* ===================== SHELL ===================== */
+.app{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:18px 22px 60px;}
+
+/* ---- top bar ---- */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 20px;margin-bottom:16px;
+  background:linear-gradient(180deg, var(--panel), var(--bg-1));
+  border:1px solid var(--panel-line);border-radius:10px;
+}
+.brand{display:flex;align-items:center;gap:14px;}
+.brand-mark{
+  width:38px;height:38px;border-radius:8px;
+  background:conic-gradient(from 180deg, var(--cyan), var(--amber), var(--cyan));
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+}
+.brand-mark::after{
+  content:'';position:absolute;inset:3px;border-radius:6px;background:var(--bg-1);
+}
+.brand-mark span{position:relative;z-index:2;font-family:var(--font-display);font-size:18px;letter-spacing:1px;color:var(--ink-hi);}
+.brand-text h1{font-family:var(--font-display);font-size:22px;letter-spacing:1.5px;line-height:1;}
+.brand-text p{font-size:11px;color:var(--ink-low);letter-spacing:2px;text-transform:uppercase;margin-top:3px;}
+
+.topbar-controls{display:flex;align-items:center;gap:10px;}
+.icon-btn{
+  width:38px;height:38px;border-radius:8px;border:1px solid var(--panel-line);
+  background:var(--bg-2);color:var(--ink-mid);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-size:16px;
+  transition:.15s;
+}
+.icon-btn:hover{border-color:var(--cyan-dim);color:var(--cyan);background:rgba(79,214,232,0.06);}
+.icon-btn.active{color:var(--amber);border-color:var(--amber-dim);}
+
+.clock-block{
+  font-family:var(--font-mono);text-align:right;padding:0 14px;border-right:1px solid var(--panel-line);
+}
+.clock-block .time{font-size:24px;font-weight:700;color:var(--amber);letter-spacing:1px;line-height:1;}
+.clock-block .label{font-size:9px;color:var(--ink-low);letter-spacing:2px;text-transform:uppercase;margin-top:2px;}
+.clock-block.warn .time{color:var(--red);animation:pulseText 1s infinite;}
+@keyframes pulseText{0%,100%{opacity:1;}50%{opacity:.4;}}
+
+/* ---- KPI strip ---- */
+.kpi-strip{
+  display:grid;grid-template-columns:repeat(8,1fr);gap:10px;margin-bottom:16px;
+}
+@media(max-width:1100px){.kpi-strip{grid-template-columns:repeat(4,1fr);}}
+@media(max-width:640px){.kpi-strip{grid-template-columns:repeat(2,1fr);}}
+.kpi-card{
+  background:var(--panel);border:1px solid var(--panel-line);border-radius:9px;
+  padding:12px 12px 10px;position:relative;overflow:hidden;transition:.2s;
+}
+.kpi-card::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--cyan);opacity:.5;
+}
+.kpi-card.good::before{background:var(--green);}
+.kpi-card.bad::before{background:var(--red);}
+.kpi-card.warn::before{background:var(--orange);}
+.kpi-label{font-size:9.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--ink-low);}
+.kpi-value{font-family:var(--font-mono);font-size:21px;font-weight:700;margin-top:5px;color:var(--ink-hi);transition:.3s;}
+.kpi-value.flash{animation:flashUp .6s ease;}
+@keyframes flashUp{0%{color:var(--green);transform:scale(1.08);}100%{color:var(--ink-hi);transform:scale(1);}}
+.kpi-value.flashdown{animation:flashDown .6s ease;}
+@keyframes flashDown{0%{color:var(--red);transform:scale(1.08);}100%{color:var(--ink-hi);transform:scale(1);}}
+.kpi-bar{height:3px;background:var(--bg-2);border-radius:2px;margin-top:8px;overflow:hidden;}
+.kpi-bar-fill{height:100%;background:var(--cyan);border-radius:2px;transition:width .4s ease, background .4s ease;}
+
+/* ---- main layout ---- */
+.main-grid{display:grid;grid-template-columns:1fr 340px;gap:16px;}
+@media(max-width:980px){.main-grid{grid-template-columns:1fr;}}
+
+.panel{
+  background:var(--panel);border:1px solid var(--panel-line);border-radius:10px;padding:16px;
+}
+.panel-head{
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;
+  padding-bottom:10px;border-bottom:1px solid var(--panel-line);
+}
+.panel-head h2{font-family:var(--font-display);font-size:17px;letter-spacing:1.5px;color:var(--ink-hi);}
+.panel-head .sub{font-size:10px;color:var(--ink-low);letter-spacing:1px;text-transform:uppercase;}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:blink 1.4s infinite;display:inline-block;margin-right:6px;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+/* ---- alert feed ---- */
+#alertFeed{display:flex;flex-direction:column;gap:12px;min-height:200px;}
+.empty-feed{
+  text-align:center;padding:50px 10px;color:var(--ink-low);font-size:13px;
+}
+.alert-card{
+  background:var(--bg-2);border:1px solid var(--panel-line);border-radius:9px;padding:14px;
+  position:relative;animation:slideIn .35s ease;
+}
+@keyframes slideIn{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:translateY(0);}}
+.alert-card.removing{animation:slideOut .3s ease forwards;}
+@keyframes slideOut{to{opacity:0;transform:translateX(30px) scale(.96);}}
+.alert-card.priority-critical{border-color:var(--red-dim);box-shadow:0 0 0 1px rgba(255,92,92,0.15);}
+.alert-card.priority-high{border-color:var(--orange);box-shadow:0 0 0 1px rgba(255,160,66,0.12);}
+.alert-card.priority-medium{border-color:var(--cyan-dim);}
+.alert-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;}
+.alert-title-row{display:flex;align-items:center;gap:8px;}
+.alert-icon{font-size:19px;}
+.alert-title{font-size:14.5px;font-weight:700;color:var(--ink-hi);}
+.priority-tag{
+  font-family:var(--font-mono);font-size:9.5px;letter-spacing:1px;text-transform:uppercase;
+  padding:3px 8px;border-radius:20px;white-space:nowrap;font-weight:700;
+}
+.priority-tag.priority-critical{background:var(--red-dim);color:#ffb3b3;}
+.priority-tag.priority-high{background:#4a2f14;color:var(--orange);}
+.priority-tag.priority-medium{background:var(--cyan-dim);color:var(--cyan);}
+.alert-card.priority-critical .alert-icon{animation:pulseIcon 1s infinite;}
+@keyframes pulseIcon{0%,100%{transform:scale(1);}50%{transform:scale(1.18);}}
+.alert-desc{font-size:12.5px;color:var(--ink-mid);line-height:1.5;margin-bottom:8px;}
+.alert-meta{display:flex;gap:16px;margin-bottom:10px;flex-wrap:wrap;}
+.meta-item{font-size:10.5px;color:var(--ink-low);}
+.meta-item b{color:var(--ink-mid);font-family:var(--font-mono);}
+.alert-timer-wrap{height:4px;background:var(--bg-1);border-radius:2px;overflow:hidden;margin-bottom:12px;}
+.alert-timer-fill{height:100%;background:var(--cyan);border-radius:2px;transition:width .3s linear;}
+.priority-critical .alert-timer-fill{background:var(--red);}
+.priority-high .alert-timer-fill{background:var(--orange);}
+.action-grid{display:flex;flex-wrap:wrap;gap:7px;}
+.action-btn{
+  font-family:var(--font-body);font-size:11.5px;font-weight:600;
+  padding:7px 12px;border-radius:6px;border:1px solid var(--panel-line);
+  background:var(--bg-1);color:var(--ink-mid);cursor:pointer;transition:.15s;
+}
+.action-btn:hover{border-color:var(--cyan);color:var(--cyan);background:rgba(79,214,232,0.08);transform:translateY(-1px);}
+.action-btn.best{border-color:var(--green-dim);}
+.action-btn.ignore, .action-btn.delay{opacity:.8;}
+
+/* ---- event log ---- */
+#eventLog{
+  max-height:600px;overflow-y:auto;display:flex;flex-direction:column-reverse;gap:0;
+}
+.log-entry{
+  font-family:var(--font-mono);font-size:11px;padding:9px 4px;border-bottom:1px solid var(--panel-line);
+  color:var(--ink-mid);line-height:1.5;
+}
+.log-entry .ts{color:var(--ink-low);margin-right:6px;}
+.log-entry.good{color:var(--green);}
+.log-entry.bad{color:var(--red);}
+.log-entry.info{color:var(--ink-mid);}
+.log-entry.warn{color:var(--orange);}
+
+/* ---- overlays / modals ---- */
+.overlay{
+  position:fixed;inset:0;background:rgba(3,6,10,0.82);backdrop-filter:blur(3px);
+  display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;
+}
+.hidden{display:none !important;}
+.modal{
+  background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;
+  max-width:560px;width:100%;padding:30px;max-height:88vh;overflow-y:auto;
+  animation:modalIn .3s ease;
+}
+@keyframes modalIn{from{opacity:0;transform:scale(.95) translateY(10px);}to{opacity:1;transform:scale(1) translateY(0);}}
+.modal h2{font-family:var(--font-display);font-size:26px;letter-spacing:1px;margin-bottom:14px;color:var(--cyan);}
+.modal p, .modal li{font-size:13.5px;color:var(--ink-mid);line-height:1.7;}
+.modal ul{margin:10px 0 16px 20px;}
+.modal .kbd{font-family:var(--font-mono);background:var(--bg-2);padding:1px 6px;border-radius:4px;color:var(--amber);}
+.btn-primary{
+  font-family:var(--font-body);font-weight:700;font-size:14px;padding:12px 26px;border-radius:8px;
+  border:none;background:linear-gradient(135deg, var(--cyan), #2ea6b8);color:#04262b;cursor:pointer;
+  transition:.15s;margin-top:6px;
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(79,214,232,0.25);}
+.btn-secondary{
+  font-family:var(--font-body);font-weight:600;font-size:13px;padding:11px 22px;border-radius:8px;
+  border:1px solid var(--panel-line);background:transparent;color:var(--ink-mid);cursor:pointer;margin-left:8px;
+}
+.btn-secondary:hover{border-color:var(--ink-mid);color:var(--ink-hi);}
+
+/* ---- start screen ---- */
+#startScreen .modal{max-width:640px;text-align:center;}
+#startScreen .role-badge{
+  display:inline-block;font-family:var(--font-mono);font-size:11px;letter-spacing:2px;
+  color:var(--amber);border:1px solid var(--amber-dim);padding:5px 14px;border-radius:20px;margin-bottom:16px;
+}
+#startScreen h1{font-family:var(--font-display);font-size:38px;letter-spacing:2px;margin-bottom:10px;}
+#startScreen .lead{color:var(--ink-mid);font-size:14px;margin-bottom:22px;line-height:1.6;}
+.brief-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:24px;text-align:left;}
+.brief-item{background:var(--bg-2);border:1px solid var(--panel-line);border-radius:8px;padding:10px;}
+.brief-item .n{font-family:var(--font-mono);color:var(--cyan);font-size:11px;}
+.brief-item .t{font-size:12px;color:var(--ink-mid);margin-top:4px;}
+
+/* ---- end screen ---- */
+#endScreen .modal{max-width:600px;}
+.grade-hero{text-align:center;margin-bottom:20px;}
+.grade-letter{
+  font-family:var(--font-display);font-size:80px;line-height:1;letter-spacing:2px;
+  background:linear-gradient(135deg, var(--cyan), var(--amber));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.grade-score{font-family:var(--font-mono);font-size:15px;color:var(--ink-mid);margin-top:4px;}
+.end-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:20px 0;}
+.end-stat{background:var(--bg-2);border:1px solid var(--panel-line);border-radius:8px;padding:12px;}
+.end-stat .l{font-size:10px;color:var(--ink-low);text-transform:uppercase;letter-spacing:1px;}
+.end-stat .v{font-family:var(--font-mono);font-size:19px;color:var(--ink-hi);margin-top:4px;}
+.summary-box{
+  background:var(--bg-2);border-left:3px solid var(--cyan);border-radius:6px;padding:14px;
+  font-size:13px;color:var(--ink-mid);line-height:1.6;margin:16px 0;text-align:left;
+}
+.end-actions{text-align:center;margin-top:6px;}
+
+/* pause overlay */
+#pauseScreen .modal{text-align:center;max-width:360px;}
+
+footer.credit{text-align:center;color:var(--ink-low);font-size:10.5px;margin-top:24px;letter-spacing:1px;}
+</style>
+</head>
+<body>
+<div class="grid-backdrop"></div>
+
+<div class="app">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark"><span>CT</span></div>
+      <div class="brand-text">
+        <h1>CONTROL TOWER</h1>
+        <p>Global Operations Command</p>
+      </div>
+    </div>
+    <div class="topbar-controls">
+      <div class="clock-block" id="clockBlock">
+        <div class="time" id="timeDisplay">3:00</div>
+        <div class="label">Time Remaining</div>
+      </div>
+      <button class="icon-btn" id="soundBtn" title="Toggle sound (visual)">🔊</button>
+      <button class="icon-btn" id="pauseBtn" title="Pause">⏸</button>
+      <button class="icon-btn" id="helpBtn" title="Instructions">❔</button>
+    </div>
+  </div>
+
+  <!-- KPI STRIP -->
+  <div class="kpi-strip" id="kpiStrip"></div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+    <div class="panel">
+      <div class="panel-head">
+        <h2><span class="live-dot"></span>ACTIVE ALERTS</h2>
+        <div class="sub" id="alertCountLabel">0 OPEN</div>
+      </div>
+      <div id="alertFeed"><div class="empty-feed">Standing by for operational alerts…</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>EVENT LOG</h2>
+        <div class="sub" id="scoreLabel">SCORE 0</div>
+      </div>
+      <div id="eventLog"></div>
+    </div>
+  </div>
+
+  <footer class="credit">#ManishBuilds — AI Supply Chain Control Tower Simulation</footer>
+</div>
+
+<!-- START SCREEN -->
+<div class="overlay" id="startScreen">
+  <div class="modal">
+    <div class="role-badge">ROLE: HEAD OF OPERATIONS</div>
+    <h1>CONTROL TOWER</h1>
+    <p class="lead">Global shipments are moving. Ports are congesting. Suppliers are slipping.
+    You have 3 minutes to keep the network alive — every decision moves your KPIs, for better or worse.</p>
+    <div class="brief-grid">
+      <div class="brief-item"><div class="n">01</div><div class="t">Alerts arrive in real time. Read impact before acting.</div></div>
+      <div class="brief-item"><div class="n">02</div><div class="t">Pick the corrective action. Wrong calls cost KPIs & cash.</div></div>
+      <div class="brief-item"><div class="n">03</div><div class="t">Survive escalating volume. Protect service & revenue.</div></div>
+    </div>
+    <button class="btn-primary" id="startBtn">Begin Shift →</button>
+  </div>
+</div>
+
+<!-- HELP MODAL -->
+<div class="overlay hidden" id="helpScreen">
+  <div class="modal">
+    <h2>Mission Briefing</h2>
+    <p><b>Objective:</b> Keep the supply chain running for 3 minutes. Alerts appear on the left — each represents a real operational disruption (port congestion, supplier delay, truck breakdown, etc).</p>
+    <ul>
+      <li>Every alert has a countdown. If it expires unresolved, it auto-resolves as a missed / ignored incident and hurts your KPIs.</li>
+      <li>Each alert offers 3–4 action buttons. Some actions are the right call, some are costly overreactions, some are outright wrong for that situation.</li>
+      <li>Correct actions raise <span class="kbd">Score</span>, <span class="kbd">Service Level</span>, and protect <span class="kbd">Revenue</span>.</li>
+      <li>Wrong actions raise <span class="kbd">Operating Cost</span> and lower <span class="kbd">Customer Satisfaction</span>.</li>
+      <li>As time passes, alerts arrive faster and multiple stay open simultaneously — prioritize by urgency and business impact.</li>
+    </ul>
+    <p>Good luck, Head of Ops. The network is counting on you.</p>
+    <button class="btn-primary" id="closeHelpBtn">Got it</button>
+  </div>
+</div>
+
+<!-- PAUSE SCREEN -->
+<div class="overlay hidden" id="pauseScreen">
+  <div class="modal">
+    <h2 style="text-align:center;">Paused</h2>
+    <p>Operations are on hold. Alerts are frozen.</p>
+    <button class="btn-primary" id="resumeBtn">Resume Shift</button>
+  </div>
+</div>
+
+<!-- END SCREEN -->
+<div class="overlay hidden" id="endScreen">
+  <div class="modal">
+    <div class="grade-hero">
+      <div class="grade-letter" id="gradeLetter">A</div>
+      <div class="grade-score" id="finalScoreLine">Final Score: 0</div>
+    </div>
+    <div class="end-stats">
+      <div class="end-stat"><div class="l">Alerts Resolved</div><div class="v" id="statResolved">0</div></div>
+      <div class="end-stat"><div class="l">Correct Decisions</div><div class="v" id="statCorrect">0</div></div>
+      <div class="end-stat"><div class="l">Wrong Decisions</div><div class="v" id="statWrong">0</div></div>
+      <div class="end-stat"><div class="l">Final Service Level</div><div class="v" id="statService">0%</div></div>
+      <div class="end-stat"><div class="l">Final Customer Sat.</div><div class="v" id="statCsat">0%</div></div>
+      <div class="end-stat"><div class="l">Revenue Protected</div><div class="v" id="statRevenue">$0</div></div>
+    </div>
+    <div class="summary-box" id="summaryBox"></div>
+    <div class="end-actions">
+      <button class="btn-primary" id="playAgainBtn">Replay Simulation</button>
+      <button class="btn-secondary" id="closeEndBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ===================== STATE ===================== */
+const GAME_DURATION = 180; // seconds
+let state = {
+  running:false,
+  paused:false,
+  soundOn:true,
+  timeLeft:GAME_DURATION,
+  score:0,
+  resolved:0,
+  correct:0,
+  wrong:0,
+  kpis:{
+    service:92,
+    csat:88,
+    inventory:80,
+    transport:85,
+    cost:40,        // lower is better, shown as index
+    revenue:2000000  // dollars protected pool
+  },
+  activeAlerts:[],   // {id, def, actionKey(correct), timeLeft, maxTime, el}
+  alertSeq:0,
+  spawnTimerId:null,
+  tickTimerId:null
+};
+
+/* ===================== ALERT LIBRARY ===================== */
+// Each definition: icon, title, desc generator, priority, impact text, options[]
+// options: {label, key, correct:boolean, effect:{kpi:delta,...}, delayed:boolean, logGood, logBad}
+const ALERT_DEFS = [
+  {
+    type:'Port Congestion', icon:'🚢', priority:'high',
+    desc:'Vessel queue at destination port has doubled. Containers are stacking up dockside.',
+    impact:'Risk to on-time delivery for 3 downstream customers.',
+    options:[
+      {label:'Reroute to Secondary Port', correct:true, effect:{service:+3,cost:+4,revenue:+40000}},
+      {label:'Approve Air Freight', correct:true, effect:{service:+5,cost:+10,revenue:+60000}},
+      {label:'Wait It Out', correct:false, effect:{service:-8,csat:-6,revenue:-90000}},
+      {label:'Ignore', correct:false, effect:{service:-10,csat:-8,revenue:-120000}}
+    ]
+  },
+  {
+    type:'Supplier Delay', icon:'🏭', priority:'medium',
+    desc:'Tier-1 supplier confirms a 5-day delay on critical components.',
+    impact:'Production line risks idling within 48 hours.',
+    options:[
+      {label:'Use Backup Supplier', correct:true, effect:{inventory:+5,cost:+6,revenue:+30000}},
+      {label:'Transfer Inventory From Other Site', correct:true, effect:{inventory:+7,transport:-2,revenue:+20000}},
+      {label:'Increase Production Elsewhere', correct:false, effect:{cost:+9,inventory:+1,csat:-2}},
+      {label:'Delay Decision', correct:false, effect:{inventory:-8,csat:-5,revenue:-40000}}
+    ]
+  },
+  {
+    type:'Truck Breakdown', icon:'🚛', priority:'medium',
+    desc:'A delivery truck broke down mid-route on a regional highway.',
+    impact:'12 last-mile deliveries delayed today.',
+    options:[
+      {label:'Reroute Trucks', correct:true, effect:{transport:+6,cost:+3,revenue:+15000}},
+      {label:'Expedite Shipment via Partner Carrier', correct:true, effect:{transport:+4,cost:+7,csat:+3}},
+      {label:'Ignore', correct:false, effect:{transport:-6,csat:-7,revenue:-25000}},
+      {label:'Delay Decision', correct:false, effect:{transport:-4,csat:-4}}
+    ]
+  },
+  {
+    type:'Warehouse Stockout', icon:'📦', priority:'critical',
+    desc:'Regional warehouse has run out of stock for a top-selling SKU.',
+    impact:'Immediate risk of lost sales and stockout backorders.',
+    options:[
+      {label:'Transfer Inventory', correct:true, effect:{inventory:+8,transport:-2,revenue:+50000}},
+      {label:'Approve Air Freight', correct:true, effect:{inventory:+6,cost:+9,revenue:+45000}},
+      {label:'Increase Production', correct:false, effect:{cost:+12,inventory:+2}},
+      {label:'Ignore', correct:false, effect:{inventory:-10,csat:-10,revenue:-100000}}
+    ]
+  },
+  {
+    type:'Customs Inspection', icon:'🛃', priority:'medium',
+    desc:'A container has been flagged for random customs inspection at the border.',
+    impact:'Potential 2–4 day clearance delay.',
+    options:[
+      {label:'Expedite Shipment (Priority Clearance)', correct:true, effect:{service:+3,cost:+5,revenue:+18000}},
+      {label:'Reroute Trucks to Alternate Crossing', correct:true, effect:{transport:+3,cost:+3}},
+      {label:'Wait It Out', correct:false, effect:{service:-4,csat:-3}},
+      {label:'Ignore', correct:false, effect:{service:-6,csat:-5,revenue:-20000}}
+    ]
+  },
+  {
+    type:'Demand Spike', icon:'📈', priority:'high',
+    desc:'Unexpected demand spike detected — 3x normal order volume in one region.',
+    impact:'Existing inventory will not cover the surge without action.',
+    options:[
+      {label:'Increase Production', correct:true, effect:{inventory:+6,cost:+8,revenue:+70000}},
+      {label:'Transfer Inventory', correct:true, effect:{inventory:+5,transport:-3,revenue:+50000}},
+      {label:'Approve Air Freight', correct:false, effect:{cost:+14,inventory:+3}},
+      {label:'Ignore', correct:false, effect:{inventory:-9,csat:-9,revenue:-110000}}
+    ]
+  },
+  {
+    type:'Factory Machine Failure', icon:'⚙️', priority:'critical',
+    desc:'A key production line machine has failed unexpectedly.',
+    impact:'Output for this shift drops to zero until resolved.',
+    options:[
+      {label:'Increase Production (Other Lines)', correct:true, effect:{inventory:+4,cost:+6,revenue:+35000}},
+      {label:'Use Backup Supplier for Finished Goods', correct:true, effect:{inventory:+6,cost:+9,revenue:+40000}},
+      {label:'Delay Decision', correct:false, effect:{inventory:-10,csat:-6,revenue:-60000}},
+      {label:'Ignore', correct:false, effect:{inventory:-12,csat:-10,revenue:-90000}}
+    ]
+  },
+  {
+    type:'Weather Disruption', icon:'🌪️', priority:'high',
+    desc:'Severe weather is disrupting a key transportation corridor.',
+    impact:'Multiple routes facing delay or closure.',
+    options:[
+      {label:'Reroute Trucks', correct:true, effect:{transport:+7,cost:+4,revenue:+25000}},
+      {label:'Approve Air Freight', correct:true, effect:{transport:+5,cost:+11,revenue:+30000}},
+      {label:'Wait It Out', correct:false, effect:{transport:-7,csat:-5,revenue:-40000}},
+      {label:'Ignore', correct:false, effect:{transport:-9,csat:-8,revenue:-70000}}
+    ]
+  },
+  {
+    type:'Wrong Inventory Count', icon:'🔢', priority:'medium',
+    desc:'A cycle count audit reveals system inventory does not match physical stock.',
+    impact:'Risk of overselling or missed replenishment triggers.',
+    options:[
+      {label:'Transfer Inventory (Reconcile & Rebalance)', correct:true, effect:{inventory:+5,csat:+2}},
+      {label:'Increase Production (Safety Buffer)', correct:true, effect:{inventory:+4,cost:+5}},
+      {label:'Ignore', correct:false, effect:{inventory:-7,csat:-4,revenue:-15000}},
+      {label:'Delay Decision', correct:false, effect:{inventory:-5,csat:-3}}
+    ]
+  },
+  {
+    type:'Damaged Shipment', icon:'📉', priority:'high',
+    desc:'A shipment arrived at the distribution center with significant transit damage.',
+    impact:'Customer order at risk of cancellation.',
+    options:[
+      {label:'Expedite Shipment (Replacement)', correct:true, effect:{csat:+6,cost:+6,revenue:+30000}},
+      {label:'Transfer Inventory', correct:true, effect:{csat:+4,inventory:-2,revenue:+20000}},
+      {label:'Ignore', correct:false, effect:{csat:-10,revenue:-50000}},
+      {label:'Delay Decision', correct:false, effect:{csat:-6,revenue:-25000}}
+    ]
+  }
+];
+
+/* ===================== DOM REFS ===================== */
+const $ = id => document.getElementById(id);
+const kpiStrip = $('kpiStrip');
+const alertFeed = $('alertFeed');
+const eventLog = $('eventLog');
+const timeDisplay = $('timeDisplay');
+const clockBlock = $('clockBlock');
+const alertCountLabel = $('alertCountLabel');
+const scoreLabel = $('scoreLabel');
+
+const KPI_META = [
+  {key:'service', label:'Service Level', suffix:'%', max:100},
+  {key:'csat', label:'Customer Sat.', suffix:'%', max:100},
+  {key:'inventory', label:'Inventory Health', suffix:'%', max:100},
+  {key:'transport', label:'Transport Efficiency', suffix:'%', max:100},
+  {key:'cost', label:'Operating Cost Idx', suffix:'', max:150, inverse:true},
+  {key:'revenue', label:'Revenue Protected', prefix:'$', money:true},
+  {key:'score', label:'Score', suffix:'', max:9999},
+  {key:'time', label:'Time Left', suffix:'', isTime:true}
+];
+
+/* ===================== RENDER KPIs ===================== */
+function fmtMoney(n){
+  if(Math.abs(n) >= 1000000) return (n/1000000).toFixed(2)+'M';
+  if(Math.abs(n) >= 1000) return (n/1000).toFixed(0)+'K';
+  return n.toFixed(0);
+}
+
+function renderKpiStrip(){
+  kpiStrip.innerHTML = '';
+  KPI_META.forEach(meta=>{
+    const card = document.createElement('div');
+    card.className = 'kpi-card';
+    card.id = 'kpi-'+meta.key;
+    let valueText;
+    if(meta.key==='score') valueText = state.score;
+    else if(meta.key==='time') valueText = formatTime(state.timeLeft);
+    else if(meta.money) valueText = '$'+fmtMoney(state.kpis.revenue);
+    else valueText = Math.round(state.kpis[meta.key]) + meta.suffix;
+
+    card.innerHTML = `
+      <div class="kpi-label">${meta.label}</div>
+      <div class="kpi-value" id="val-${meta.key}">${valueText}</div>
+      ${meta.max ? `<div class="kpi-bar"><div class="kpi-bar-fill" id="bar-${meta.key}"></div></div>` : ''}
+    `;
+    kpiStrip.appendChild(card);
+  });
+  updateKpiVisuals(true);
+}
+
+function updateKpiVisuals(initial){
+  KPI_META.forEach(meta=>{
+    const card = $('kpi-'+meta.key);
+    if(!card) return;
+    let ratio = 0;
+    if(meta.key==='score'){ ratio = Math.min(state.score/2000,1); }
+    else if(meta.key==='time'){ ratio = state.timeLeft/GAME_DURATION; }
+    else if(meta.money){ ratio = Math.min(Math.max(state.kpis.revenue/2500000,0),1); }
+    else { ratio = Math.min(Math.max(state.kpis[meta.key]/meta.max,0),1); }
+
+    card.classList.remove('good','bad','warn');
+    let effectiveRatio = meta.inverse ? 1-ratio : ratio;
+    if(effectiveRatio > 0.66) card.classList.add('good');
+    else if(effectiveRatio > 0.4) card.classList.add('warn');
+    else card.classList.add('bad');
+
+    const bar = $('bar-'+meta.key);
+    if(bar){
+      bar.style.width = (ratio*100)+'%';
+      bar.style.background = effectiveRatio>0.66 ? 'var(--green)' : effectiveRatio>0.4 ? 'var(--orange)' : 'var(--red)';
+    }
+  });
+}
+
+function refreshKpiValues(deltaMap){
+  KPI_META.forEach(meta=>{
+    const valEl = $('val-'+meta.key);
+    if(!valEl) return;
+    let valueText;
+    if(meta.key==='score') valueText = state.score;
+    else if(meta.key==='time') valueText = formatTime(state.timeLeft);
+    else if(meta.money) valueText = '$'+fmtMoney(state.kpis.revenue);
+    else valueText = Math.round(state.kpis[meta.key]) + meta.suffix;
+    valEl.textContent = valueText;
+    if(deltaMap && deltaMap[meta.key]!==undefined){
+      valEl.classList.remove('flash','flashdown');
+      void valEl.offsetWidth;
+      valEl.classList.add(deltaMap[meta.key] >= 0 ? 'flash' : 'flashdown');
+    }
+  });
+  updateKpiVisuals();
+  scoreLabel.textContent = 'SCORE ' + state.score;
+}
+
+function formatTime(sec){
+  const m = Math.floor(sec/60);
+  const s = sec%60;
+  return m+':'+String(s).padStart(2,'0');
+}
+
+/* ===================== LOG ===================== */
+function logEvent(msg, cls){
+  const entry = document.createElement('div');
+  entry.className = 'log-entry ' + (cls||'info');
+  const t = formatTime(state.timeLeft);
+  entry.innerHTML = `<span class="ts">[${t}]</span>${msg}`;
+  eventLog.appendChild(entry);
+  eventLog.scrollTop = eventLog.scrollHeight;
+}
+
+/* ===================== ALERT SPAWNING ===================== */
+function pickAlertDef(){
+  return ALERT_DEFS[Math.floor(Math.random()*ALERT_DEFS.length)];
+}
+
+function spawnAlert(){
+  if(!state.running || state.paused) return;
+  if(state.activeAlerts.length >= 6) return; // cap simultaneous alerts
+
+  const def = pickAlertDef();
+  const id = 'alert-'+(state.alertSeq++);
+  const priorityTimes = {critical:16, high:22, medium:28};
+  const maxTime = priorityTimes[def.priority] || 24;
+
+  const alertObj = {id, def, timeLeft:maxTime, maxTime};
+  state.activeAlerts.push(alertObj);
+  renderAlert(alertObj);
+  updateAlertCount();
+
+  logEvent(`New alert: <b>${def.type}</b> (${def.priority.toUpperCase()})`, def.priority==='critical'?'warn':'info');
+}
+
+function renderAlert(alertObj){
+  const emptyMsg = alertFeed.querySelector('.empty-feed');
+  if(emptyMsg) emptyMsg.remove();
+
+  const def = alertObj.def;
+  const card = document.createElement('div');
+  card.className = `alert-card priority-${def.priority}`;
+  card.id = alertObj.id;
+
+  const optionsHtml = def.options.map((opt,i)=>
+    `<button class="action-btn" data-idx="${i}">${opt.label}</button>`
+  ).join('');
+
+  card.innerHTML = `
+    <div class="alert-top">
+      <div class="alert-title-row">
+        <span class="alert-icon">${def.icon}</span>
+        <span class="alert-title">${def.type}</span>
+      </div>
+      <span class="priority-tag priority-${def.priority}">${def.priority}</span>
+    </div>
+    <div class="alert-desc">${def.desc}</div>
+    <div class="alert-meta">
+      <div class="meta-item">IMPACT: <b>${def.impact}</b></div>
+    </div>
+    <div class="alert-timer-wrap"><div class="alert-timer-fill" id="timer-${alertObj.id}" style="width:100%"></div></div>
+    <div class="action-grid">${optionsHtml}</div>
+  `;
+
+  alertFeed.prepend(card);
+  alertObj.el = card;
+
+  card.querySelectorAll('.action-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const idx = parseInt(btn.dataset.idx,10);
+      resolveAlert(alertObj.id, idx);
+    });
+  });
+}
+
+function updateAlertCount(){
+  alertCountLabel.textContent = state.activeAlerts.length + ' OPEN';
+  if(alertFeed.children.length===0){
+    alertFeed.innerHTML = '<div class="empty-feed">Standing by for operational alerts…</div>';
+  }
+}
+
+/* ===================== RESOLVE / EXPIRE ===================== */
+function applyEffect(effect){
+  const deltaMap = {};
+  Object.keys(effect).forEach(k=>{
+    if(k==='revenue'){
+      state.kpis.revenue = Math.max(0, state.kpis.revenue + effect.revenue);
+      deltaMap.revenue = effect.revenue;
+    } else {
+      state.kpis[k] = Math.min(150, Math.max(0, state.kpis[k] + effect[k]));
+      deltaMap[k] = effect[k];
+    }
+  });
+  return deltaMap;
+}
+
+function resolveAlert(alertId, optionIdx){
+  const alertObj = state.activeAlerts.find(a=>a.id===alertId);
+  if(!alertObj) return;
+  const def = alertObj.def;
+  const opt = def.options[optionIdx];
+
+  const deltaMap = applyEffect(opt.effect);
+
+  const points = opt.correct ? (def.priority==='critical'?150:def.priority==='high'?100:70)
+                              : (def.priority==='critical'?-80:def.priority==='high'?-50:-30);
+  state.score = Math.max(0, state.score + points);
+
+  if(opt.correct){
+    state.correct++;
+    logEvent(`✅ <b>${def.type}</b> — chose "${opt.label}". Good call. (+${points} pts)`, 'good');
+  } else {
+    state.wrong++;
+    logEvent(`⚠️ <b>${def.type}</b> — chose "${opt.label}". Suboptimal response. (${points} pts)`, 'bad');
+  }
+  state.resolved++;
+
+  removeAlertCard(alertObj, ()=>{
+    refreshKpiValues(deltaMap);
+  });
+}
+
+function expireAlert(alertObj){
+  const def = alertObj.def;
+  const penalty = def.priority==='critical'?120:def.priority==='high'?70:40;
+  state.score = Math.max(0, state.score - penalty);
+  state.wrong++;
+  state.resolved++;
+  const revenueHit = def.priority==='critical' ? -70000 : -30000;
+  const deltaMap = applyEffect({service:-6, csat:-6, revenue:revenueHit});
+  logEvent(`⏱️ <b>${def.type}</b> expired unresolved. Operations impact incurred. (-${penalty} pts)`, 'bad');
+  removeAlertCard(alertObj, ()=>{
+    refreshKpiValues(deltaMap);
+  });
+}
+
+function removeAlertCard(alertObj, cb){
+  state.activeAlerts = state.activeAlerts.filter(a=>a.id!==alertObj.id);
+  if(alertObj.el){
+    alertObj.el.classList.add('removing');
+    setTimeout(()=>{
+      alertObj.el.remove();
+      updateAlertCount();
+      if(cb) cb();
+    }, 280);
+  } else {
+    updateAlertCount();
+    if(cb) cb();
+  }
+}
+
+/* ===================== GAME LOOP ===================== */
+function tick(){
+  if(!state.running || state.paused) return;
+
+  state.timeLeft--;
+  if(state.timeLeft <= 20) clockBlock.classList.add('warn');
+
+  // update alert timers
+  state.activeAlerts.slice().forEach(a=>{
+    a.timeLeft--;
+    const fillEl = $('timer-'+a.id);
+    if(fillEl){
+      const ratio = Math.max(0, a.timeLeft/a.maxTime);
+      fillEl.style.width = (ratio*100)+'%';
+    }
+    if(a.timeLeft <= 0){
+      expireAlert(a);
+    }
+  });
+
+  refreshKpiValues();
+
+  if(state.timeLeft <= 0){
+    endGame();
+    return;
+  }
+}
+
+function scheduleSpawn(){
+  if(!state.running) return;
+  const elapsed = GAME_DURATION - state.timeLeft;
+  // difficulty ramps: interval shrinks over time
+  let minGap, maxGap;
+  if(elapsed < 40){ minGap=4500; maxGap=7500; }
+  else if(elapsed < 100){ minGap=3000; maxGap=5500; }
+  else { minGap=1800; maxGap=3800; }
+
+  const wait = minGap + Math.random()*(maxGap-minGap);
+  state.spawnTimerId = setTimeout(()=>{
+    if(state.running && !state.paused) spawnAlert();
+    scheduleSpawn();
+  }, wait);
+}
+
+/* ===================== START / END / RESET ===================== */
+function startGame(){
+  $('startScreen').classList.add('hidden');
+  state = {
+    running:true, paused:false, soundOn:state.soundOn,
+    timeLeft:GAME_DURATION, score:0, resolved:0, correct:0, wrong:0,
+    kpis:{service:92,csat:88,inventory:80,transport:85,cost:40,revenue:2000000},
+    activeAlerts:[], alertSeq:0, spawnTimerId:null, tickTimerId:null
+  };
+  eventLog.innerHTML='';
+  alertFeed.innerHTML = '<div class="empty-feed">Standing by for operational alerts…</div>';
+  clockBlock.classList.remove('warn');
+  renderKpiStrip();
+  logEvent('Shift started. Control Tower is live.', 'info');
+
+  state.tickTimerId = setInterval(tick, 1000);
+  scheduleSpawn();
+  // seed one immediate alert
+  setTimeout(spawnAlert, 900);
+}
+
+function endGame(){
+  state.running = false;
+  clearInterval(state.tickTimerId);
+  clearTimeout(state.spawnTimerId);
+
+  // grade
+  const s = state.score;
+  let grade;
+  if(s >= 1600) grade='A+';
+  else if(s >= 1200) grade='A';
+  else if(s >= 800) grade='B';
+  else if(s >= 400) grade='C';
+  else grade='D';
+
+  $('gradeLetter').textContent = grade;
+  $('finalScoreLine').textContent = 'Final Score: ' + state.score;
+  $('statResolved').textContent = state.resolved;
+  $('statCorrect').textContent = state.correct;
+  $('statWrong').textContent = state.wrong;
+  $('statService').textContent = Math.round(state.kpis.service)+'%';
+  $('statCsat').textContent = Math.round(state.kpis.csat)+'%';
+  $('statRevenue').textContent = '$'+fmtMoney(state.kpis.revenue);
+
+  let summary;
+  if(grade==='A+' || grade==='A'){
+    summary = `Strong shift. You prioritized correctly under pressure and kept service levels and revenue protection high. This is the kind of decisiveness that keeps a global network resilient.`;
+  } else if(grade==='B'){
+    summary = `Solid but uneven. Several good calls, but a handful of missed or delayed decisions let avoidable costs and dissatisfaction creep in. Tighten your triage on critical alerts first.`;
+  } else if(grade==='C'){
+    summary = `Mixed shift. Reactive decisions outweighed proactive ones. Costs rose and customer satisfaction slipped — review which alert types you consistently mishandled.`;
+  } else {
+    summary = `Rough shift. Multiple critical alerts went unresolved or were mishandled, and it shows across every KPI. Focus on triaging by priority tag before clicking any action.`;
+  }
+  $('summaryBox').textContent = summary;
+
+  $('endScreen').classList.remove('hidden');
+  logEvent('Shift ended. Final performance review generated.', 'info');
+}
+
+function resetToStart(){
+  $('endScreen').classList.add('hidden');
+  $('startScreen').classList.remove('hidden');
+}
+
+/* ===================== CONTROLS ===================== */
+$('startBtn').addEventListener('click', startGame);
+$('playAgainBtn').addEventListener('click', ()=>{ $('endScreen').classList.add('hidden'); startGame(); });
+$('closeEndBtn').addEventListener('click', resetToStart);
+
+$('helpBtn').addEventListener('click', ()=> $('helpScreen').classList.remove('hidden'));
+$('closeHelpBtn').addEventListener('click', ()=> $('helpScreen').classList.add('hidden'));
+
+$('soundBtn').addEventListener('click', function(){
+  state.soundOn = !state.soundOn;
+  this.textContent = state.soundOn ? '🔊' : '🔇';
+  this.classList.toggle('active', !state.soundOn);
+});
+
+$('pauseBtn').addEventListener('click', ()=>{
+  if(!state.running) return;
+  state.paused = true;
+  $('pauseScreen').classList.remove('hidden');
+});
+$('resumeBtn').addEventListener('click', ()=>{
+  state.paused = false;
+  $('pauseScreen').classList.add('hidden');
+});
+
+/* initial static KPI render behind start screen */
+renderKpiStrip();
+
+})();
+</script>
+</body>
+</html>
